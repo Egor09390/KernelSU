@@ -237,9 +237,16 @@ fun flashModule(
             return FlashResult(1, message, false)
         }
         val cmd = "module install ${file.absolutePath}"
-        val result = flashWithIO("${getKsuDaemonPath()} $cmd", onStdout, onStderr)
-        Log.i("KernelSU", "install module $uri result: $result")
-        return FlashResult(result)
+        var liveNoReboot = false
+        val wrappedStdout: (String) -> Unit = { line ->
+            if (line.contains("- Live install complete") || line.contains("- Live update complete")) {
+                liveNoReboot = true
+            }
+            onStdout(line)
+        }
+        val result = flashWithIO("${getKsuDaemonPath()} $cmd", wrappedStdout, onStderr)
+        Log.i("KernelSU", "install module $uri result: $result, liveNoReboot=$liveNoReboot")
+        return FlashResult(result, result.isSuccess && !liveNoReboot)
     } finally {
         file.delete()
     }

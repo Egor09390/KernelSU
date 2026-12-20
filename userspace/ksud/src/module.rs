@@ -271,6 +271,14 @@ impl Drop for SigchldBlock {
 }
 
 pub fn exec_script<T: AsRef<Path>>(path: T, wait: ScriptWait) -> Result<()> {
+    exec_script_with(path, wait, |_| {})
+}
+
+pub fn exec_script_with<T: AsRef<Path>, F: FnOnce(&mut Command)>(
+    path: T,
+    wait: ScriptWait,
+    configure: F,
+) -> Result<()> {
     info!("exec {}", path.as_ref().display());
 
     let is_module_script = path.as_ref().starts_with(defs::MODULE_DIR);
@@ -334,6 +342,7 @@ pub fn exec_script<T: AsRef<Path>>(path: T, wait: ScriptWait) -> Result<()> {
         .arg("sh")
         .arg(path.as_ref())
         .envs(get_common_script_envs(validated_module_id));
+    configure(&mut command);
 
     let result = match wait {
         ScriptWait::NoWait => command.spawn().map(|_| ()),
@@ -749,6 +758,10 @@ fn install_module_to_system(zip: &str) -> Result<()> {
     println!("- Running module installer");
     exec_install_script(zip, is_metamodule, module_id)?;
 
+    if crate::hot_install::try_live_install(module_id, is_metamodule) {
+        return Ok(());
+    }
+
     let module_dir = Path::new(MODULE_DIR).join(module_id);
     ensure_dir_exists(&module_dir)?;
     copy(
@@ -808,11 +821,20 @@ pub fn uninstall_module(id: &str) -> Result<()> {
     let module_path = Path::new(defs::MODULE_DIR).join(id);
     ensure!(module_path.exists(), "Module {id} not found");
 
-    // Mark for removal
-    let remove_file = module_path.join(defs::REMOVE_FILE_NAME);
-    File::create(remove_file).with_context(|| "Failed to create remove file")?;
-
-    info!("Module {id} marked for removal");
+    match crate::hot_install::try_live_uninstall(id) {
+        Ok(true) => {}
+        Ok(false) => {
+            // Module uses mounts/zygisk/early-boot hooks: defer removal to reboot
+            let remove_file = module_path.join(defs::REMOVE_FILE_NAME);
+            File::create(remove_file).with_context(|| "Failed to create remove file")?;
+            info!("Module {id} marked for removal");
+        }
+        Err(e) => {
+            warn!("Live uninstall of {id} failed ({e:#}), falling back to reboot removal");
+            let remove_file = module_path.join(defs::REMOVE_FILE_NAME);
+            File::create(remove_file).with_context(|| "Failed to create remove file")?;
+        }
+    }
 
     if let Err(e) = regenerate_preinit_rc() {
         warn!("regenerate preinit rc failed: {e}");

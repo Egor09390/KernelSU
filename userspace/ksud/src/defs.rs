@@ -4,6 +4,7 @@ mod android {
     use std::time::Duration;
 
     pub const BOOT_STAGE_TIMEOUT: Duration = Duration::from_secs(35);
+    pub const HOT_INSTALL_SCRIPT_TIMEOUT: Duration = Duration::from_secs(12);
     pub const EMULATED_SOFT_REBOOT_TIMEOUT: Duration = Duration::from_secs(5);
     pub const WAITSYS_READY_TIMEOUT: Duration = Duration::from_secs(2);
     pub const WAITSYS_STOP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -28,6 +29,7 @@ mod android {
 
     pub const MODULE_DIR: &str = concatcp!(ADB_DIR, "modules/");
     pub const MODULE_UPDATE_DIR: &str = concatcp!(ADB_DIR, "modules_update/");
+    pub const HOT_INSTALL_TRASH_DIR: &str = concatcp!(WORKING_DIR, "hot_install_trash/");
     pub const METAMODULE_DIR: &str = concatcp!(ADB_DIR, "metamodule/");
 
     // Prefer /metadata/watchdog/ when present, else /metadata

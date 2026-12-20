@@ -107,14 +107,18 @@ fun flashModulesSequentially(
     onStdout: (String) -> Unit,
     onStderr: (String) -> Unit
 ): FlashResult {
+    var needsReboot = false
     for (uri in uris) {
         flashModule(uri, onStdout, onStderr).apply {
             if (code != 0) {
                 return FlashResult(code, err, showReboot)
             }
+            if (showReboot) {
+                needsReboot = true
+            }
         }
     }
-    return FlashResult(0, "", true)
+    return FlashResult(0, "", needsReboot)
 }
 
 fun flashIt(
