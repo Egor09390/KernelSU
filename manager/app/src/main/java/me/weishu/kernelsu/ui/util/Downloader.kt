@@ -51,12 +51,46 @@ internal suspend fun isDownloadAvailable(uri: Uri): Boolean = withContext(Dispat
     }.getOrDefault(false)
 }
 
+private const val FORK_OWNER = "Egor09390"
+private const val FORK_REPO = "KernelSU"
+
 fun checkNewVersion(): LatestVersionInfo {
     if (!isNetworkAvailable(ksuApp)) return LatestVersionInfo()
-    val url = "https://api.github.com/repos/diabl0w/KernelSU/releases/latest"
-    // default null value if failed
     val defaultValue = LatestVersionInfo()
+
     runCatching {
+        val updateJsonUrl = listOf(
+            "https://github.com",
+            FORK_OWNER,
+            FORK_REPO,
+            "releases",
+            "latest",
+            "download",
+            "update.json"
+        ).joinToString("/")
+        ksuApp.okhttpClient.newCall(Request.Builder().url(updateJsonUrl).build()).execute().use { response ->
+            if (response.isSuccessful) {
+                val body = response.body.string()
+                val json = org.json.JSONObject(body)
+                val versionCode = json.optInt("versionCode", 0)
+                val downloadUrl = json.optString("downloadUrl", "")
+                val changelog = json.optString("changelog", "")
+                if (versionCode > 0 && downloadUrl.isNotBlank()) {
+                    return LatestVersionInfo(versionCode, downloadUrl, changelog)
+                }
+            }
+        }
+    }
+
+    runCatching {
+        val url = listOf(
+            "https://api.github.com",
+            "repos",
+            FORK_OWNER,
+            FORK_REPO,
+            "releases",
+            "latest"
+        ).joinToString("/")
         ksuApp.okhttpClient.newCall(Request.Builder().url(url).build()).execute()
             .use { response ->
                 if (!response.isSuccessful) {
@@ -85,7 +119,6 @@ fun checkNewVersion(): LatestVersionInfo {
                         changelog
                     )
                 }
-
             }
     }
     return defaultValue

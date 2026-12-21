@@ -64,11 +64,29 @@ jobs:
       - name: Display structure of downloaded files
         run: ls -R
 
+      - name: Generate update.json
+        run: |
+          APK_PATH="$(ls manager/*.apk | head -n 1)"
+          APK_NAME="$(basename "$APK_PATH")"
+          VCODE="$(echo "$APK_NAME" | sed -n 's/.*_\([0-9][0-9]*\)-release\.apk$/\1/p')"
+          TAG="${GITHUB_REF_NAME}"
+          BASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK_NAME}"
+          cat > update.json <<EOF
+          {
+            "version": "$TAG",
+            "versionCode": ${VCODE:-0},
+            "downloadUrl": "$BASE_URL",
+            "changelog": "KernelSU Samsung Fork ($TAG): KernelSU-Next native UI + instant zero-reboot live module install, overwrite, and uninstall."
+          }
+          EOF
+          cat update.json
+
       - name: release
         uses: softprops/action-gh-release@v3
         with:
           files: |
             manager/*.apk
+            update.json
             lkm/lkm-*_kernelsu.ko
             ksud/ksud-*
             ksuinit/*

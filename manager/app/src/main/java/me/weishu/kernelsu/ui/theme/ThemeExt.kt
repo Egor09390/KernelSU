@@ -1,5 +1,6 @@
 package me.weishu.kernelsu.ui.theme
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.material3.ColorScheme
@@ -12,17 +13,30 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 
+private val KsuNextDefaultSeed = Color(0xFF8AADF4)
+
+private fun Color.blend(other: Color, ratio: Float): Color {
+    val inverse = 1f - ratio
+    return Color(
+        red = red * inverse + other.red * ratio,
+        green = green * inverse + other.green * ratio,
+        blue = blue * inverse + other.blue * ratio,
+        alpha = alpha
+    )
+}
+
 fun ColorScheme.amoledBackground(amoled: Boolean): ColorScheme =
     if (!amoled) this
     else copy(
         background = Color.Black,
         surface = Color.Black,
         surfaceDim = Color.Black,
-        surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color.Black,
-        surfaceContainer = Color.Black,
-        surfaceContainerHigh = Color.Black,
-        surfaceContainerHighest = Color.Black,
+        surfaceVariant = surfaceVariant.blend(Color.Black, 0.6f),
+        surfaceContainerLowest = surfaceContainerLowest.blend(Color.Black, 0.6f),
+        surfaceContainerLow = surfaceContainerLow.blend(Color.Black, 0.6f),
+        surfaceContainer = surfaceContainer.blend(Color.Black, 0.6f),
+        surfaceContainerHigh = surfaceContainerHigh.blend(Color.Black, 0.6f),
+        surfaceContainerHighest = surfaceContainerHighest.blend(Color.Black, 0.6f),
     )
 
 @Composable
@@ -35,7 +49,11 @@ fun rememberKernelSUColorScheme(
 ): ColorScheme {
     val context = LocalContext.current
     val seed = if (seedColor == Color.Unspecified) {
-        (if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
+        } else {
+            KsuNextDefaultSeed
+        }
     } else {
         seedColor
     }
